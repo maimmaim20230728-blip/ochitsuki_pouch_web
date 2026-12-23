@@ -14,37 +14,69 @@
      ・全角の数字・ハイフン・長音符・プラス・括弧を先に半角へそろえる・改行をまたがない
      ・1つの番号は 国内 10〜11桁 / + 始まり 8〜15桁。それを超えてつながりそうなら分ける(2つの番号が空白1つで並んでも別)
      ・〒のあとの郵便番号・「内線」「ext」のあとの番号・10桁未満は番号にしない */
+  /* 時刻・時間帯・「2番」などの書きそえを区切りに変える(番号の数字につながって別の番号になるのを防ぐ・2026-12-23) */
+  function cutNotes(line){
+    return line
+      .replace(/(^|[^\d])([01]?\d|2[0-4])\s*:\s*([0-5]\d)(?!\d)/g, function(m, pre, h, mi, at, all){
+        // 「1:03-1234-5678」の 03 は市外局番なので消さない
+        return /^(03|04|06)$/.test(mi) && /^[\s\-(.)]*\d{4}/.test(all.slice(at + m.length)) ? m : pre + '|';
+      })
+      .replace(/(^|[^\d\-])\d{1,2}\s*[-~〜]\s*\d{1,2}(?=\s*(?:[時时点點시h]|Uhr|am\b|pm\b))/gi, '$1|')
+      .replace(/(^|[^\d\-])\d{1,2}(?=\s*(?:[時时点點시番號号階歳才月日分]|h\b|hrs?\b|hours?\b|Uhr|a\.?m\b|p\.?m\b))/gi, '$1|')
+      .replace(/([\s(])(\d{1,2})\s*[-~〜]\s*(\d{1,2})(?=\s*(?:$|[^\d\-\s]))/g, function(m, pre, a, b){
+        return (+a >= 6 && +a <= 13 && +b >= 12 && +b <= 24) ? pre + '|' : m;
+      });
+  }
+  /* 国番号のうしろの番号の長さが決まっている国だけ(国番号こみの上限) */
+  var CC_MAX = { '1':11, '33':11, '44':12, '82':12, '86':13 };
+  function ccCap(d){
+    if(d.indexOf('81') === 0) return /^81(?:[5789]0|20)/.test(d) ? 12 : (d.length >= 4 ? 11 : 12);
+    for(var c in CC_MAX) if(d.indexOf(c) === 0) return CC_MAX[c];
+    return 15;
+  }
   function extractPhones(text){
     var s = String(text == null ? '' : text);
     try{ s = s.normalize('NFKC'); }catch(_){}
-    s = s.replace(/[\u30fc\u2010-\u2015\u2212]/g, '-');
+    s = s.replace(/[\u30fc\u2010-\u2015\u2212]/g, '-').replace(/(\+\d{1,3}[\s\-]*)\(0\)/g, '$1');
     var out = [];
-    s.split(/[\r\n\u2028\u2029]+/).forEach(function(line){
-      var re = /\+?\(?\d[\d\-().\s]*/g, m;
+    s.split(/[\r\n\u2028\u2029]+/).forEach(function(raw){
+      var line = cutNotes(raw), re = /\+?\(?\d[\d\-().\s]*/g, m;
       while((m = re.exec(line))){
         var ctx = line.slice(Math.max(0, m.index - 12), m.index);
-        var groups = m[0].match(/\d+/g) || [];
         var plus = m[0].charAt(0) === '+';
-        if(/(内線|\bext\.?|\bextension|\bx)\s*[:：]?\s*$/i.test(ctx)) groups = groups.slice(1);                  // 内線の番号
-        else if(/(〒|郵便番号)\s*[:：]?\s*$/.test(ctx)){                                                          // 郵便番号
-          if(groups.length > 1 && groups[0].length === 3 && groups[1].length === 4) groups = groups.slice(2);
-          else if(groups.length && groups[0].length === 7) groups = groups.slice(1);
+        // 〒の無い郵便番号「150-0002 03-1234-5678」: 先頭の 3桁-4桁 のすぐ後に 0 で始まる番号が続くときは捨てる
+        var body = plus ? m[0] : m[0].replace(/^\d{3}-\d{4}(?=\s+\(?0\d)/, '');
+        var groups = [], seps = [], gr = /\d+/g, g1, end = 0;
+        while((g1 = gr.exec(body))){ groups.push(g1[0]); seps.push(body.slice(end, g1.index)); end = g1.index + g1[0].length; }
+        var drop = 0;
+        if(/(内線|\bext\.?|\bextension|\bx)\s*[:：]?\s*$/i.test(ctx)) drop = 1;                                   // 内線の番号
+        else if(/(〒|郵便番号)\s*[:：]?\s*$/.test(ctx) && body === m[0]){                                          // 郵便番号
+          if(groups.length > 1 && groups[0].length === 3 && groups[1].length === 4) drop = 2;
+          else if(groups.length && groups[0].length === 7) drop = 1;
         }
+        groups = groups.slice(drop); seps = seps.slice(drop);
         var acc = null, nums = [];
         groups.forEach(function(g, i){
           if(acc){
-            var cap = acc.plus ? (acc.d.indexOf('81') === 0 ? 13 : 15) : 11;
+            // 国番号のすぐあとの 0 は取る(+81 090… → +8190…)
+            if(acc.plus && acc.g.length === 1 && /^(81|82|44|33|49|86)$/.test(acc.d) && /^0\d/.test(g)) g = g.slice(1);
+            var next = acc.d + g;
+            var cap = acc.plus ? ccCap(next) : ((next.length >= 3 && next.charAt(0) === '0' && !/^0[5789]0/.test(next)) ? 10 : 11);
             // 0以外で始まる並びのあとに 0 で始まる塊が来たら別の番号(日付や郵便番号のあとの電話番号を巻き込まない)
             var fresh = !acc.plus && acc.d.charAt(0) !== '0' && g.length >= 2 && g.charAt(0) === '0';
-            if(acc.d.length + g.length <= cap && !fresh){ acc.d += g; acc.g.push(g); return; }
+            // もう番号として足りている所に、かっこ書きや 1〜2桁の数字が続いたら書きそえ
+            var note = (acc.plus && acc.d.length >= 8 && seps[i].indexOf('(') >= 0) ||
+                       (!acc.plus && acc.d.charAt(0) !== '0' && acc.d.length >= 10 && g.length <= 2);
+            if(next.length <= cap && !fresh && !note){ acc.d = next; acc.g.push(g); return; }
             nums.push(acc);
           }
-          acc = { d: g, g: [g], plus: plus && i === 0 };
+          acc = { d: g, g: [g], plus: plus && i === 0 && !drop };
         });
         if(acc) nums.push(acc);
         nums.forEach(function(n){
+          if(n.plus && /^810\d/.test(n.d)){ n.d = '81' + n.d.slice(3); if(n.g.length === 1) n.g = [n.d]; }
           var len = n.d.length;
-          if(n.plus ? (len < 8 || len > 15 || (n.d.indexOf('81') === 0 && len > 13)) : (len < 10 || len > 11)) return;
+          if(n.plus ? (len < 8 || len > ccCap(n.d) || (n.d.indexOf('81') === 0 && len !== ccCap(n.d))) : (len < 10 || len > 11 || /^00/.test(n.d))) return;
           var tel = (n.plus ? '+' : '') + n.d;
           if(!out.some(function(o){ return o.tel === tel; })) out.push({ tel: tel, label: (n.plus ? '+' : '') + n.g.join('-') });
         });
@@ -107,7 +139,7 @@
     ov.appendChild(blk);
     if(p.feat && api.canSpeak && api.canSpeak()){
       var row = api.el('div', 'btn-row say-row');
-      var jp = /[\u3040-\u30ff\u3400-\u9fff]/.test(p.feat);   // 日本語で書いてあれば、画面のことばが英語などでも日本語の声で読む
+      var jp = /[\u3040-\u30ff]/.test(p.feat) || (api.lang !== 'zh' && /[\u3400-\u9fff]/.test(p.feat));   // 日本語で書いてあれば、画面のことばが英語などでも日本語の声で読む
       row.appendChild(P().btn(api, 'btn primary say-read', '🔊 ' + T('screen.search.sayRead'), function(){ api.speak(p.feat, jp ? { lang: 'ja' } : undefined); }));
       row.appendChild(P().btn(api, 'btn say-stop', '■ ' + T('screen.search.sayStop'), function(){ api.stopSpeak(); }));
       ov.appendChild(row);
