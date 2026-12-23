@@ -9,7 +9,7 @@
      変えたら README の「シェルの変更点」に書く */
 (function(){
 
-var VER = '0.4.13';                // 🔴 更新のたびに上げる(build.gradle の versionName / sw.js の CACHE と一緒に)
+var VER = '0.4.14';                // 🔴 更新のたびに上げる(build.gradle の versionName / sw.js の CACHE と一緒に)
 var APP_KEY = 'ochitsuki_pouch';        // バックアップの識別(別アプリのファイルを読まない)
 var LS = 'pouch.';
 var LS_PREF = LS + 'pref.v1';
@@ -65,6 +65,7 @@ var I18N_MAP = {
   'hd-title':'app.name',
   'set-h-normal':'set.hNormal', 'set-h-backup':'set.hBackup',
   'lbl-fs':'set.fs', 'lbl-theme':'set.theme', 'lbl-bgm':'set.bgm', 'lbl-sound':'set.sound',
+  'lbl-calmstop':'set.calmStop',
   'bk-hint':'set.bkHint', 'bk-export':'set.bkExport', 'bk-import':'set.bkImport',
   'set-note':'set.note', 'link-privacy':'set.privacy', 'about-credit':'set.credit'
 };
@@ -81,6 +82,7 @@ function applyI18n(){
   if($('btn-theme')) $('btn-theme').textContent = T('set.themes')[THEMES.indexOf(pref.theme)];
   if($('btn-bgm'))   $('btn-bgm').textContent   = T('set.bgms')[BGMS.indexOf(pref.bgm)];
   if($('btn-sound')) $('btn-sound').textContent = pref.sound ? T('set.on') : T('set.off');
+  if($('btn-calmstop')) $('btn-calmstop').textContent = pref.extra.calmStop === true ? T('set.on') : T('set.off');
   if($('about-ver')) $('about-ver').textContent = 'v' + VER;
   document.title = T('app.name');
   updateBkInfo();
@@ -643,6 +645,7 @@ function init(){
   Tap.bind($('btn-theme'), function(){ pref.theme = next(THEMES, pref.theme); applyTheme(); savePref(); applyI18n(); });
   Tap.bind($('btn-bgm'), function(){ pref.bgm = next(BGMS, pref.bgm); applySound(true); savePref(); applyI18n(); });
   Tap.bind($('btn-sound'), function(){ pref.sound = !pref.sound; Sound.setEnabled(pref.sound); savePref(); applyI18n(); });
+  if($('btn-calmstop')) Tap.bind($('btn-calmstop'), function(){ pref.extra.calmStop = pref.extra.calmStop !== true; savePref(); applyI18n(); });
   if($('set-lang')) $('set-lang').addEventListener('change', function(){ pref.lang = $('set-lang').value; savePref(); applyI18n(); });
   Tap.bind($('bk-export'), exportBackup);
   Tap.bind($('bk-import'), function(){ $('bk-file').click(); });

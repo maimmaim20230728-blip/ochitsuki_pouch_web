@@ -289,6 +289,19 @@
   }
   function clearToday(api){ api.remove(TODAY_KEY); }
 
+  /* 開いたまま日が変わって戻ってきたら fn を呼ぶ(node が画面から消えていたら何もしないで後始末・2026-12-23) */
+  function onDayChange(node, fn){
+    var day = dateStr(new Date());
+    function check(){
+      if(!node.parentNode){ document.removeEventListener('visibilitychange', check); return; }
+      if(document.visibilityState !== 'visible' || dateStr(new Date()) === day) return;
+      day = dateStr(new Date());
+      fn();
+    }
+    document.addEventListener('visibilitychange', check);
+    return check;
+  }
+
   /* 保存データの形チェック(読み出しと バックアップの よみこむ で共用)
      ・壊れた形(null・数字・文字の混ざった items など)でも画面が壊れないよう、決まった形に整える
      ・写真は 'data:image/'、音は 'data:' で始まるものだけ残す(端末内のデータだけ。http などの外部URLは空にする=外へ取りに行かない) */
@@ -307,7 +320,13 @@
         return o;
       }) };
     }
-    if(key === 'person.v1'){ var p = isObj(d) ? d : {}; return { feat: str(p.feat), appr: str(p.appr), contact: str(p.contact) }; }
+    if(key === 'person.v1'){
+      var p = isObj(d) ? d : {};
+      var person = { feat: str(p.feat), appr: str(p.appr), contact: str(p.contact) };
+      /* contacts = 呼び名と番号の欄(2026-12-23)。前の版の保存には無い(無いあいだは contact の文だけを使う)。contact は「前に書いたメモ」としてそのまま残す */
+      if(Array.isArray(p.contacts)) person.contacts = p.contacts.filter(isObj).map(function(r){ return { name: str(r.name), tel: str(r.tel) }; });
+      return person;
+    }
     if(key === TODAY_KEY){
       if(!(isObj(d) && imgUrl(d.img))) return null;
       var t = { img: d.img, date: str(d.date), ts: (typeof d.ts === 'number') ? d.ts : 0 };
@@ -331,6 +350,17 @@
     return out;
   }
   window.APP_IMPORT_FILTER = importFilter;
+
+  var drawnDay = {};   // 画面 id → 描いた日
+  function markDay(api, id){ drawnDay[id] = { day: dateStr(new Date()), api: api }; }
+  if(typeof document !== 'undefined' && document.addEventListener) document.addEventListener('visibilitychange', function(){
+    if(document.visibilityState !== 'visible') return;
+    var today = dateStr(new Date());
+    Object.keys(drawnDay).forEach(function(id){
+      var sec = document.getElementById('scr-' + id);
+      if(sec && !sec.classList.contains('hidden') && drawnDay[id].day !== today) drawnDay[id].api.go(id);   // 描き直すと markDay がもう一度呼ばれる
+    });
+  });
 
   /* 端末内の保存の使用量の目安(2026-11-11)。localStorage は 5MB 前後(文字数)で一杯になるので、
      ブラウザの上限を 5,000,000 文字として、全キーの「名前+中身」の文字数を数える。音は 2MB の ファイルが dataURL で 約1.37倍 */
@@ -358,7 +388,7 @@
     overlay: overlay, closeBtn: closeBtn, confirmDel: confirmDel, photoField: photoField, touchForm: touchForm,
     openForm: openForm, openShow: openShow, openSteps: openSteps,
     pickPlainPhoto: pickPlainPhoto, loadToday: loadToday, isTodayFresh: isTodayFresh, takeToday: takeToday, clearToday: clearToday, TODAY_KEY: TODAY_KEY,
-    cleanData: cleanData, importFilter: importFilter,
-    dropStaleFiles: dropStaleFiles, keepAwake: keepAwake, storageInfo: storageInfo, MEMO_MAX: MEMO_MAX
+    cleanData: cleanData, importFilter: importFilter, onDayChange: onDayChange,
+    dropStaleFiles: dropStaleFiles, keepAwake: keepAwake, markDay: markDay, storageInfo: storageInfo, MEMO_MAX: MEMO_MAX
   };
 })();

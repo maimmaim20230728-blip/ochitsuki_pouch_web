@@ -353,3 +353,17 @@ header#hd{ background:var(--brand-ink); color:var(--on-brand); }
   background:var(--bg); border-top:1px solid var(--line);
 }
 .guide-row .btn{ flex:1 1 0; min-width:0; min-height:64px; font-size:1.15em; }
+
+/* ======== 2026-12-23 の追加 ======== */
+/* さがす: 連絡先の呼び名と番号(1人ずつ) */
+.person-row{ margin:10px 0; }
+.person-row .field{ margin:0 0 8px; }
+.person-row .tel-preview{ margin:0 0 8px; overflow-wrap:anywhere; white-space:pre-line; }
+.person-row .tel-preview:empty{ display:none; }
+.person-del.armed{ background:#b3261e; border-color:#b3261e; color:#fff; }
+.show-ov .call-btn{ overflow-wrap:anywhere; text-align:center; white-space:pre-line; }
+/* おちつく: うえへ/したへ(1件の下の行) */
+.list li.calm-item{ flex-wrap:wrap; }
+.calm-item .calm-open{ flex:1 1 60%; }
+.calm-item .calm-move{ flex:1 1 100%; margin:0; padding:0 8px 8px; }
+.calm-move .btn{ min-height:48px; min-width:0; overflow-wrap:anywhere; }

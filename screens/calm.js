@@ -148,7 +148,14 @@
       if(window.Sound) window.Sound.pauseBgm();
       play();
     }
+    /* 「ほかのアプリにうつったら音を止める」を入れているときだけ、画面が隠れたら止める(戻っても鳴らし直さない・2026-12-23) */
+    var onHide = null;
+    if(item.audio && api.getExtra('calmStop', false) === true){
+      onHide = function(){ if(document.visibilityState === 'hidden' && cur){ try{ cur.pause(); }catch(_){} st.textContent = ''; } };
+      document.addEventListener('visibilitychange', onHide);
+    }
     P().closeBtn(api, ov, T('common.close'), function(){
+      if(onHide) document.removeEventListener('visibilitychange', onHide);
       stopAudio();
       if(item.audio && window.Sound) window.Sound.resumeBgm();
     });
@@ -178,6 +185,24 @@
         var eb = P().btn(api, 'btn small', '✎', function(){ openEditor(api, items, it); });
         eb.setAttribute('aria-label', T('common.edit'));   // 記号だけのボタンに読み上げ名(TalkBack)
         li.appendChild(eb);
+        /* うえへ/したへ(2026-12-23): いちばん効くものを最初に置けるように。2つ以上あるときだけ */
+        if(items.length > 1){
+          var mv = api.el('div', 'btn-row calm-move');
+          [-1, 1].forEach(function(step){
+            var idx = items.indexOf(it);
+            var b = P().btn(api, 'btn ' + (step < 0 ? 'calm-up' : 'calm-down'), (step < 0 ? '↑ ' + T('screen.calm.up') : '↓ ' + T('screen.calm.down')), function(){
+              var to = idx + step;
+              if(to < 0 || to >= items.length) return;
+              var next = items.slice();
+              next[idx] = items[to]; next[to] = it;
+              if(P().saveOrWarn(api, KEY, { items: next })) api.go('calm');
+            });
+            b.setAttribute('aria-label', (it.name || it.audioName || '') + ' ' + T(step < 0 ? 'screen.calm.up' : 'screen.calm.down'));
+            if(idx + step < 0 || idx + step >= items.length){ b.disabled = true; b.classList.add('dim'); }
+            mv.appendChild(b);
+          });
+          li.appendChild(mv);
+        }
         ul.appendChild(li);
       });
       c.appendChild(ul);

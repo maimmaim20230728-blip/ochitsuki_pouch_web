@@ -8,6 +8,7 @@
   window.SCREENS.register('home', {
     render: function(c, api){
       var T = api.T;
+      P().markDay(api, 'home');
       c.appendChild(api.el('h1', 'scr-title', T('screen.home.title')));
       c.appendChild(api.el('p', 'tagline', T('app.tagline')));
 

@@ -68,7 +68,10 @@
     <div class="set-row"><span id="lbl-sound"></span><button id="btn-sound" class="set-btn"></button></div>
 
     <!-- BUILDER: アプリ固有の設定行はここに足す(id は set-app-* で) -->
-    <div id="set-app-rows"></div>
+    <div id="set-app-rows">
+      <!-- ほかのアプリに うつったら「おちつく」の音を止める(初めは切・app.js) -->
+      <div class="set-row"><span id="lbl-calmstop"></span><button id="btn-calmstop" class="set-btn"></button></div>
+    </div>
 
     <!-- はじめての つかいかた を もう一度(app.js openGuide・GUIDE_AGAIN=false なら隠す) -->
     <div id="set-guide-row" class="set-row"><span id="lbl-guide"></span><button id="btn-guide" class="set-btn"></button></div>
